@@ -18,6 +18,7 @@ jak1_gk = "gk" + (".exe" if Utils.is_windows else "")
 jak1_goalc = "goalc" + (".exe" if Utils.is_windows else "")
 
 # These level ids are arbitrary, and used for level randomization.
+# They must match the level ids defined in the ArchipelaGOAL mod.
 class Jak1Level(IntEnum):
     FORBIDDEN_JUNGLE = 0
     SENTINEL_BEACH = 1

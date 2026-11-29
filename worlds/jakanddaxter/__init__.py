@@ -681,7 +681,6 @@ class JakAndDaxterWorld(World):
                                             "filler_orb_bundles_replaced_with_traps",
                                             "trap_effect_duration",
                                             "trap_weights",
-                                            "randomize_levels",
                                             "jak_completion_condition",
                                             "require_punch_for_klaww",
                                             # Eco Randomizer
