@@ -108,11 +108,11 @@ def build_regions(level_name: str, world: "JakAndDaxterWorld") -> JakAndDaxterRe
                      or state.has_all(("Crouch", "Crouch Jump"), player))
 
     if options.misty_island_single_jump_far_side_orb_cache:
-        # Only if you can break the bone bridges to carry blue eco over the mud pit.
-        far_side.connect(far_side_cache, rule=lambda state: can_fight(state, player) and state.has("Blue Eco", player))
-    else:
         # It's possible to reach the orb cache without any attacks.
         far_side.connect(far_side_cache, rule=lambda state: state.has("Blue Eco", player))
+    else:
+        # Only if you can break the bone bridges to carry blue eco over the mud pit.
+        far_side.connect(far_side_cache, rule=lambda state: can_fight(state, player) and state.has("Blue Eco", player))
 
     far_side_cliff.connect(far_side)           # Run and jump down.
 

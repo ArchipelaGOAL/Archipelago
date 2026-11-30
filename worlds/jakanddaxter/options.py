@@ -3,7 +3,8 @@ from functools import cached_property
 from typing import Any
 
 from Options import PerGameCommonOptions, StartInventoryPool, Toggle, Choice, Range, DefaultOnToggle, OptionCounter, \
-    AssembleOptions
+    AssembleOptions, PlandoConnections
+from .game_id import Jak1Level
 from .items import trap_item_table
 
 
@@ -92,7 +93,7 @@ class RandomStartingMove(AllowedChoice):
     turning off enforce_friendly_options in host.yaml.
 
     **If Required:** Give Jak a starting move if there are very few early checks available. This happens if
-    "Eco Randomizer" is ON and "Orbsanity" is either OFF or the bundle size is very large.
+    "Eco Randomizer" is ON and "Orbsanity" is either OFF or the bundle size is larger than 25.
 
     This only applies if "Enable Move Randomizer" is ON."""
     display_name = "Random Starting Move"
@@ -220,6 +221,9 @@ class FireCanyonCellCount(Range):
     games, but the host can remove this restriction by turning off enforce_friendly_options in host.yaml."""
     display_name = "Fire Canyon Cell Count"
     friendly_maximum = 30
+    # If Move Rando + Level Rando are enabled, we have to limit this even further to prevent early gen
+    # failures. Limiting to 20 instead of 30 reduces FillErrors by >70% and brings us below 1%.
+    friendly_maximum_limited_options = 20
     absolute_maximum = 100
     range_start = 0
     range_end = determine_range_end
@@ -377,14 +381,20 @@ class GeyserRockDoorSkip(Toggle):
     display_name = "Geyser Rock Door Skip"
 
 
-class KlawwFightSkip(Toggle):
+class KlawwFightSkip(Choice):
     """
     Create an alternative path to Mountain Pass without having to fight Klaww.
 
     Enabling this setting may require Jak to reach Mountain Pass by skipping the Klaww fight, without *Blue Eco* or
     *Yellow Eco* unlocked.
+
+    **Hard** may require lava walking with *Blue Eco* unlocked if "Level Randomizer" is ON.
     """
     display_name = "Klaww Fight Skip"
+
+    option_no = 0
+    option_medium = 1
+    option_hard = 2
 
 
 class LavaTubeOrangesSkip(Toggle):
@@ -444,8 +454,6 @@ class SentinelBeachCannonTowerClimb(Choice):
     **Medium:** Tower is climbable with only *Double Jump*.
 
     **Hard:** Tower is climbable with only *Jump Kick* or only *Double Jump*.
-
-    This only applies if "Enable Move Randomizer" is ON.
     """
     display_name = "Sentinel Beach Cannon Tower Climb"
     option_no = 0
@@ -563,6 +571,8 @@ class ForbiddenJungleElevatorSkip(Toggle):
     Create an alternative path to the temple interior in Forbidden Jungle without having *Jungle Elevator* unlocked.
 
     Enabling this setting may require Jak to get inside the temple with only *Jump Kick*.
+
+    Does not apply if Forbidden Jungle has been randomized into a different level.
     """
     display_name = "Forbidden Jungle Elevator Skip"
 
@@ -632,8 +642,6 @@ class RockVillagePontoonSkip(Toggle):
 
     Enabling this setting may require Jak to use precise movement to reach these locations without having the
     *Warrior's Pontoons* unlocked.
-
-    This only applies if "Enable Move Randomizer" is ON.
     """
     display_name = "Rock Village Pontoon Skip"
 
@@ -656,8 +664,6 @@ class KlawwBoulderSkip(Toggle):
     Enabling this setting may require Jak to use glitches to reach Klaww even if the boulder is not lifted.
 
     This may drastically increase the amount of reachable locations when Rock Village is reachable.
-
-    This only applies if "Enable Move Randomizer" is ON.
     """
     display_name = "Klaww Boulder Skip"
 
@@ -770,6 +776,57 @@ class CrouchTrick(Toggle):
 
 # endregion
 
+class RandomizeLevels(Toggle):
+    """
+    Randomize all non-hub levels.
+
+    If "Enable Move Randomizer" is ON together with this option, the "Fire Canyon Cell Count" will be capped at 20,
+    but the host can remove this restriction by turning off enforce_friendly_options in host.yaml.
+    """
+    display_name = "Randomize Levels"
+
+
+class CitadelRandomization(Choice):
+    """
+    This setting controls the randomization of Gol and Maia's Citadel (GMC) if "Randomize Levels" is ON.
+
+    **Final Level**: GMC is always the last level.
+    **Boss Requires Power Cells**: GMC is randomly placed, but the final boss elevator requires Jak to have collected
+    enough power cells to traverse Lava Tube.
+    """
+    display_name = "Citadel Randomization"
+
+    option_final_level = 0
+    option_boss_requires_power_cells = 1
+
+    default = option_boss_requires_power_cells
+
+
+class JakAndDaxterPlandoConnections(PlandoConnections):
+    """
+    Connections plando to set specific level randomization. Requires "Randomize Levels" to be ON.
+    Format is:
+    - entrance: "Sentinel Beach"
+      exit: "Precursor Basin"
+      percentage: 100
+
+    (when going to Sentinel Beach, Jak will end up in Precursor Basin instead)
+    Percentage is an integer from 1 to 100, and defaults to 100 when omitted.
+
+    Allowed levels are:
+    "Forbidden Jungle"
+    "Sentinel Beach"
+    "Misty Island"
+    "Precursor Basin"
+    "Lost Precursor City"
+    "Boggy Swamp"
+    "Spider Cave"
+    "Snowy Mountain"
+    "Gol and Maias Citadel"
+    """
+    display_name = "Entrance Plando"
+    entrances = exits = [str(level) for level in Jak1Level]
+
 class CompletionCondition(Choice):
     """Set the goal for completing the game."""
     display_name = "Completion Condition"
@@ -835,6 +892,9 @@ class JakAndDaxterOptions(PerGameCommonOptions):
     sentinel_beach_blue_eco_switch_skip: SentinelBeachBlueEcoSwitchSkip
     zoomer_escape: ZoomerEscape
     crouch_trick: CrouchTrick
+    randomize_levels: RandomizeLevels
+    citadel_randomization: CitadelRandomization
+    plando_connections: JakAndDaxterPlandoConnections
     jak_completion_condition: CompletionCondition
     start_inventory_from_pool: StartInventoryPool
 
