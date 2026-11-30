@@ -117,7 +117,7 @@ trap_duration_offset = offsets.define(sizeof_float)
 ecorando_enabled_offset = offsets.define(sizeof_uint8)
 
 # Level rando information.
-randomized_levels_offset = offsets.define(sizeof_uint8, 8)
+randomized_levels_offset = offsets.define(sizeof_uint8, 16)
 
 # The End.
 end_marker_offset = offsets.define(sizeof_uint8, 4)

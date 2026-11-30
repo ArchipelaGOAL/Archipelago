@@ -140,7 +140,7 @@ def create_regions(world: "JakAndDaxterWorld"):
         multiworld.completion_condition[player] = lambda state: state.can_reach(vc, "Region", player)
 
     elif options.jak_completion_condition == CompletionCondition.option_cross_lava_tube:
-        multiworld.completion_condition[player] = lambda state: state.can_reach(gmc, "Region", player)
+        multiworld.completion_condition[player] = lambda state: state.can_reach(lt_end, "Region", player)
 
     # elif options.jak_completion_condition == CompletionCondition.option_defeat_dark_eco_plant:
     #     multiworld.completion_condition[player] = lambda state: state.can_reach(fjp, "Region", player)

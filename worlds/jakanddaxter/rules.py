@@ -170,12 +170,19 @@ def clamp_cell_limits(world: "JakAndDaxterWorld") -> str:
     options = world.options
     friendly_message = ""
 
-    if options.fire_canyon_cell_count.value > FireCanyonCellCount.friendly_maximum:
+    has_limited_options = options.enable_move_randomizer and options.enable_eco_randomizer and options.randomize_levels
+
+    if has_limited_options:
+        fc_maximum = FireCanyonCellCount.friendly_maximum_limited_options
+    else:
+        fc_maximum = FireCanyonCellCount.friendly_maximum
+
+    if options.fire_canyon_cell_count.value > fc_maximum:
         old_value = options.fire_canyon_cell_count.value
-        options.fire_canyon_cell_count.value = FireCanyonCellCount.friendly_maximum
+        options.fire_canyon_cell_count.value = fc_maximum
         friendly_message += (f"  "
                              f"{options.fire_canyon_cell_count.display_name} must be no greater than "
-                             f"{FireCanyonCellCount.friendly_maximum} (was {old_value}), "
+                             f"{fc_maximum} with your options (was {old_value}), "
                              f"changed option to appropriate value.\n")
 
     if options.mountain_pass_cell_count.value > MountainPassCellCount.friendly_maximum:

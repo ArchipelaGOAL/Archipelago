@@ -93,7 +93,7 @@ class RandomStartingMove(AllowedChoice):
     turning off enforce_friendly_options in host.yaml.
 
     **If Required:** Give Jak a starting move if there are very few early checks available. This happens if
-    "Eco Randomizer" is ON and "Orbsanity" is either OFF or the bundle size is very large.
+    "Eco Randomizer" is ON and "Orbsanity" is either OFF or the bundle size is larger than 25.
 
     This only applies if "Enable Move Randomizer" is ON."""
     display_name = "Random Starting Move"
@@ -221,6 +221,9 @@ class FireCanyonCellCount(Range):
     games, but the host can remove this restriction by turning off enforce_friendly_options in host.yaml."""
     display_name = "Fire Canyon Cell Count"
     friendly_maximum = 30
+    # If Move Rando + Eco Rando + Level Rando is enabled, we have to limit this even further to prevent early gen
+    # failures. Limiting to 20 instead of 30 reduces FillErrors by >70% and brings us below 1%.
+    friendly_maximum_limited_options = 20
     absolute_maximum = 100
     range_start = 0
     range_end = determine_range_end
@@ -451,8 +454,6 @@ class SentinelBeachCannonTowerClimb(Choice):
     **Medium:** Tower is climbable with only *Double Jump*.
 
     **Hard:** Tower is climbable with only *Jump Kick* or only *Double Jump*.
-
-    This only applies if "Enable Move Randomizer" is ON.
     """
     display_name = "Sentinel Beach Cannon Tower Climb"
     option_no = 0
@@ -641,8 +642,6 @@ class RockVillagePontoonSkip(Toggle):
 
     Enabling this setting may require Jak to use precise movement to reach these locations without having the
     *Warrior's Pontoons* unlocked.
-
-    This only applies if "Enable Move Randomizer" is ON.
     """
     display_name = "Rock Village Pontoon Skip"
 
@@ -665,8 +664,6 @@ class KlawwBoulderSkip(Toggle):
     Enabling this setting may require Jak to use glitches to reach Klaww even if the boulder is not lifted.
 
     This may drastically increase the amount of reachable locations when Rock Village is reachable.
-
-    This only applies if "Enable Move Randomizer" is ON.
     """
     display_name = "Klaww Boulder Skip"
 
@@ -791,7 +788,7 @@ class CitadelRandomization(Choice):
     This setting controls the randomization of Gol and Maia's Citadel (GMC) if "Randomize Levels" is ON.
 
     **Final Level**: GMC is always the last level.
-    **Boss Requires Power Cells*: GMC is randomly placed, but the final boss elevator requires Jak to have collected
+    **Boss Requires Power Cells**: GMC is randomly placed, but the final boss elevator requires Jak to have collected
     enough power cells to traverse Lava Tube.
     """
     display_name = "Citadel Randomization"
