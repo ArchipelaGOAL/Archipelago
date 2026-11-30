@@ -221,7 +221,7 @@ class FireCanyonCellCount(Range):
     games, but the host can remove this restriction by turning off enforce_friendly_options in host.yaml."""
     display_name = "Fire Canyon Cell Count"
     friendly_maximum = 30
-    # If Move Rando + Eco Rando + Level Rando is enabled, we have to limit this even further to prevent early gen
+    # If Move Rando + Level Rando are enabled, we have to limit this even further to prevent early gen
     # failures. Limiting to 20 instead of 30 reduces FillErrors by >70% and brings us below 1%.
     friendly_maximum_limited_options = 20
     absolute_maximum = 100
@@ -779,6 +779,9 @@ class CrouchTrick(Toggle):
 class RandomizeLevels(Toggle):
     """
     Randomize all non-hub levels.
+
+    If "Enable Move Randomizer" is ON together with this option, the "Fire Canyon Cell Count" will be capped at 20,
+    but the host can remove this restriction by turning off enforce_friendly_options in host.yaml.
     """
     display_name = "Randomize Levels"
 

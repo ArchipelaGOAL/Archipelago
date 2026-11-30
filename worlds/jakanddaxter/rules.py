@@ -170,7 +170,7 @@ def clamp_cell_limits(world: "JakAndDaxterWorld") -> str:
     options = world.options
     friendly_message = ""
 
-    has_limited_options = options.enable_move_randomizer and options.enable_eco_randomizer and options.randomize_levels
+    has_limited_options = options.enable_move_randomizer and options.randomize_levels
 
     if has_limited_options:
         fc_maximum = FireCanyonCellCount.friendly_maximum_limited_options
