@@ -15,7 +15,7 @@ from Options import OptionGroup
 
 # Jak imports
 from . import options
-from .game_id import jak1_id, jak1_name, jak1_max
+from .game_id import jak1_id, jak1_name, jak1_max, Jak1Level
 from .items import (JakAndDaxterItem,
                     OrbAssoc,
                     item_table,
@@ -34,7 +34,7 @@ from .locations import (JakAndDaxterLocation,
                         special_location_table,
                         cache_location_table,
                         orb_location_table)
-from .options import jakanddaxter_option_presets, EnableOrbsanity, RandomStartingMove
+from .options import jakanddaxter_option_presets, EnableOrbsanity, RandomStartingMove, CitadelRandomization
 from .regions import create_regions
 from .rules import (enforce_mp_absolute_limits,
                     enforce_mp_friendly_limits,
@@ -306,6 +306,10 @@ class JakAndDaxterWorld(World):
     level_to_regions: dict[str, list[JakAndDaxterRegion]]  # Contains all levels and regions.
     level_to_orb_regions: dict[str, list[JakAndDaxterRegion]]  # Contains only regions which contain orbs.
 
+    # Level replacement IDs for level randomizer (by default, every level maps to itself):
+    # randomized_levels[original_id] = replaced_level_id
+    randomized_levels: list[Jak1Level]
+
     # Handles various options validation, rules enforcement, and caching of important information.
     def generate_early(self) -> None:
 
@@ -403,6 +407,77 @@ class JakAndDaxterWorld(World):
         # Options drive which trade rules to use and advanced logic, so they need to be setup before we create_regions.
         set_option_driven_rules(self)
 
+        # Level Randomizer
+        # Re-initialize a separate list for each Jak player.
+        self.randomized_levels = [Jak1Level(i) for i in range(len(Jak1Level))]
+        if self.options.randomize_levels:
+            randomized_levels = self.randomized_levels
+            self.random.shuffle(randomized_levels)
+
+            if self.options.citadel_randomization == CitadelRandomization.option_final_level:
+                citadel_idx = randomized_levels.index(Jak1Level.GOL_AND_MAIAS_CITADEL)
+                # Swap the current level in GMC with the actual GMC to make sure it's the final level.
+                randomized_levels[Jak1Level.GOL_AND_MAIAS_CITADEL], randomized_levels[citadel_idx] = (
+                    randomized_levels[citadel_idx],
+                    randomized_levels[Jak1Level.GOL_AND_MAIAS_CITADEL]
+                )
+
+            # These levels require multiple moves to unlock checks. We therefore ensure that at least one of the 2
+            # starting levels is not a "hard" level.
+            # Together with the limited FC cells, this brings generation failures to <0.5% in the worst case.
+            hard_levels = [Jak1Level.BOGGY_SWAMP, Jak1Level.SNOWY_MOUNTAIN, Jak1Level.GOL_AND_MAIAS_CITADEL]
+            easy_levels = [level for level in Jak1Level if level not in hard_levels]
+
+            if (self.randomized_levels[Jak1Level.SENTINEL_BEACH] in hard_levels
+                    and self.randomized_levels[Jak1Level.FORBIDDEN_JUNGLE] in hard_levels
+                    and self.options.enable_move_randomizer):
+                # First, pick one of the two hard levels to replace.
+                hard_level_idx = self.random.choice([Jak1Level.SENTINEL_BEACH, Jak1Level.FORBIDDEN_JUNGLE])
+                # Then, find a random easy level to swap. This can never be GMC, therefore we don't have to worry about
+                # undoing the swap that happened before.
+                easy_level = self.random.choice(easy_levels)
+                easy_level_idx = randomized_levels.index(easy_level)
+
+                randomized_levels[hard_level_idx], randomized_levels[easy_level_idx] = (
+                    randomized_levels[easy_level_idx],
+                    randomized_levels[hard_level_idx]
+                )
+
+            # If connection plando is used, swap the randomized levels to match it.
+            # Later entries win if multiple choose the same level.
+            # This can currently bypass the "only one hard level" rule defined above,
+            # even if only one early level is set to a hard level.
+            if self.options.plando_connections:
+                level_by_name = {str(level).lower(): level for level in Jak1Level}
+                # The plando_connections option already handles the percentage, and keeps only the connections that
+                # "succeeded" at the percentage check. We therefore don't have to check anything here.
+                for connection in self.options.plando_connections:
+                    # Find entrance/exit level ID using the (case-insensitive) plando name.
+                    # The generic plando option already prints a nice error message before if an entrance/exit does not
+                    # exist (but it uses a case-insensitive comparison).
+                    entrance_level = level_by_name[connection.entrance.lower()]
+                    exit_level = level_by_name[connection.exit.lower()]
+
+                    # Determine where the exit level is currently.
+                    exit_idx = randomized_levels.index(exit_level)
+
+                    # Swap the exit level with the level at entrance_level.
+                    randomized_levels[entrance_level], randomized_levels[exit_idx] = (
+                        randomized_levels[exit_idx],
+                        randomized_levels[entrance_level]
+                    )
+
+            for level in range(len(Jak1Level)):
+                # This will automatically write the level rando info into the spoiler log.
+                self.multiworld.spoiler.set_entrance(str(Jak1Level(level)), str(randomized_levels[level]),
+                                                     "entrance", self.player)
+
+        if hasattr(self.multiworld, "re_gen_passthrough"):
+            if (jak1_name in self.multiworld.re_gen_passthrough
+                    and 'randomized_levels' in self.multiworld.re_gen_passthrough[jak1_name]):
+                # For UT, override the randomized levels with the slot data to make sure it's correct.
+                self.randomized_levels = self.multiworld.re_gen_passthrough[jak1_name]['randomized_levels']
+
     # This will also set Locations, Location access rules, Region access rules, etc.
     def create_regions(self) -> None:
         create_regions(self)
@@ -415,8 +490,8 @@ class JakAndDaxterWorld(World):
             # This should help speed up orbsanity calculations.
             self.level_to_orb_regions[level] = [reg for reg in self.level_to_regions[level] if reg.orb_count > 0]
 
-        from Utils import visualize_regions
-        visualize_regions(self.multiworld.get_region("Menu", self.player), "jakanddaxter.puml")
+        # from Utils import visualize_regions
+        # visualize_regions(self.multiworld.get_region("Menu", self.player), "jakanddaxter.puml")
 
     def item_data_helper(self, item: int) -> list[tuple[int, ItemClass, OrbAssoc, int]]:
         """
@@ -497,6 +572,13 @@ class JakAndDaxterWorld(World):
                 ]
                 if self.options.punch_uppercut_scout_flies:
                     possible_moves.append(["Punch", "Punch Uppercut"])
+
+                # Blue Eco is a high impact starting move, but only if SB + FJ are at their original spots.
+                # Otherwise, it may not unlock much.
+                if (self.options.enable_eco_randomizer
+                        and self.randomized_levels[Jak1Level.FORBIDDEN_JUNGLE] == Jak1Level.FORBIDDEN_JUNGLE
+                        and self.randomized_levels[Jak1Level.SENTINEL_BEACH] == Jak1Level.SENTINEL_BEACH):
+                    possible_moves.append(["Blue Eco"])
             else:
                 possible_moves = [
                     ["Crouch", "Crouch Jump"],
@@ -509,10 +591,8 @@ class JakAndDaxterWorld(World):
                     ["Punch", "Punch Uppercut"],
                     ["Kick"],
                 ]
-
-            # Blue Eco can be a high impact starting move, but it can also be rolled randomly if Eco Rando is enabled.
-            if self.options.enable_eco_randomizer:
-                possible_moves.append(["Blue Eco"])
+                if self.options.enable_eco_randomizer:
+                    possible_moves.append(["Blue Eco"])
 
             additional_starting_moves = self.random.choice(possible_moves)
             starting_moves.update(additional_starting_moves)
@@ -674,5 +754,9 @@ class JakAndDaxterWorld(World):
                                             "sentinel_beach_blue_eco_switch_skip",
                                             "zoomer_escape",
                                             "crouch_trick",
+                                            # Level Randomizer
+                                            "randomize_levels",
+                                            "citadel_randomization",
                                             )
+        options_dict["randomized_levels"] = self.randomized_levels
         return options_dict
