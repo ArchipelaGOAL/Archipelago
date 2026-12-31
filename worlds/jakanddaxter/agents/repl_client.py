@@ -15,7 +15,7 @@ from asyncio import StreamReader, StreamWriter, Lock
 
 from NetUtils import NetworkItem
 from .utils import user_data_path
-from ..game_id import jak1_id, jak1_max, jak1_gk, jak1_goalc
+from ..game_id import jak1_id, jak1_max
 from ..items import item_table, trap_item_table
 from ..locs import (
     orb_locations as orbs,
@@ -95,14 +95,14 @@ class JakAndDaxterReplClient:
         self.log_success = log_success_callback
         self.log_info = log_info_callback
 
-    async def main_tick(self):
+    async def main_tick(self, gk_pid: int, goalc_pid: int):
         if self.initiated_connect:
-            await self.connect()
+            await self.connect(gk_pid, goalc_pid)
             self.initiated_connect = False
 
         if self.connected:
             try:
-                OpenProcess(name=jak1_gk)
+                OpenProcess(pid=gk_pid)
             except PyMemoryEditorError as e:
                 msg = (f"Error reading game memory! (Did the game crash?)\n"
                        f"Please close all open windows and reopen the Jak and Daxter Client "
@@ -116,7 +116,7 @@ class JakAndDaxterReplClient:
                 logger.error(e)
                 self.connected = False
             try:
-                OpenProcess(name=jak1_goalc)
+                OpenProcess(pid=goalc_pid)
             except PyMemoryEditorError as e:
                 msg = (f"Error sending data to compiler! (Did the compiler crash?)\n"
                        f"Please close all open windows and reopen the Jak and Daxter Client "
@@ -176,9 +176,9 @@ class JakAndDaxterReplClient:
                 self.log_error(logger, f"Unexpected response from Compiler: {response}")
                 return False
 
-    async def connect(self):
+    async def connect(self, gk_pid: int, goalc_pid: int):
         try:
-            self.gk_process = OpenProcess(name=jak1_gk)  # The GOAL Kernel
+            self.gk_process = OpenProcess(pid=gk_pid)  # The GOAL Kernel
             logger.debug("Found the gk process: " + str(self.gk_process.pid))
         except PyMemoryEditorError as e:
             self.log_error(logger, "Could not find the game process.")
@@ -186,7 +186,7 @@ class JakAndDaxterReplClient:
             return
 
         try:
-            self.goalc_process = OpenProcess(name=jak1_goalc)  # The GOAL Compiler and REPL
+            self.goalc_process = OpenProcess(pid=goalc_pid)  # The GOAL Compiler and REPL
             logger.debug("Found the goalc process: " + str(self.goalc_process.pid))
         except PyMemoryEditorError as e:
             self.log_error(logger, "Could not find the compiler process.")

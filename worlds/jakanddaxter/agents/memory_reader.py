@@ -10,7 +10,6 @@ from dataclasses import dataclass
 
 import Utils
 from .utils import user_data_path
-from ..game_id import jak1_gk
 from ..locs import (orb_locations as orbs,
                     cell_locations as cells,
                     scout_locations as flies,
@@ -223,14 +222,14 @@ class JakAndDaxterMemoryReader:
         self.log_success = log_success_callback
         self.log_info = log_info_callback
 
-    async def main_tick(self):
+    async def main_tick(self, gk_pid: int):
         if self.initiated_connect:
-            await self.connect()
+            await self.connect(gk_pid)
             self.initiated_connect = False
 
         if self.connected:
             try:
-                OpenProcess(name=jak1_gk)  # Ping to see if it's alive.
+                OpenProcess(pid=gk_pid)  # Ping to see if it's alive.
             except PyMemoryEditorError as e:
                 msg = (f"Error reading game memory! (Did the game crash?)\n"
                        f"Please close all open windows and reopen the Jak and Daxter Client "
@@ -274,9 +273,9 @@ class JakAndDaxterMemoryReader:
                 self.inform_traded_orbs(self.orbs_paid)
                 self.orbs_paid = 0
 
-    async def connect(self):
+    async def connect(self, gk_pid: int):
         try:
-            self.gk_process = OpenProcess(name=jak1_gk)  # The GOAL Kernel
+            self.gk_process = OpenProcess(pid=gk_pid)  # The GOAL Kernel
             logger.debug(f"Found the gk process: {self.gk_process.pid}")
         except PyMemoryEditorError as e:
             self.log_error(logger, "Could not find the game process.")

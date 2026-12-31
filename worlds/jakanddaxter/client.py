@@ -109,6 +109,10 @@ class JakAndDaxterContext(CommonContext):
     repl_task: asyncio.Task
     memr_task: asyncio.Task
 
+    # We also need to remember the game processes we spawned for their Process ID's.
+    gk_process: subprocess.Popen | None
+    goalc_process: subprocess.Popen | None
+
     # Storing some information for writing save slot identifiers.
     slot_seed: str
 
@@ -128,6 +132,8 @@ class JakAndDaxterContext(CommonContext):
                                              self.on_log_info)
         # self.repl.load_data()
         # self.memr.load_data()
+        self.gk_process = None
+        self.goalc_process = None
         super().__init__(server_address, password)
 
     def make_gui(self):
@@ -356,7 +362,8 @@ class JakAndDaxterContext(CommonContext):
     async def run_repl_loop(self):
         while True:
             try:
-                await self.repl.main_tick()
+                if self.gk_process and self.goalc_process:
+                    await self.repl.main_tick(self.gk_process.pid, self.goalc_process.pid)
                 await asyncio.sleep(0.1)
             # This catch re-engages the memr loop, enabling the client to re-connect on losing the process
             except NoSuchProcess:
@@ -365,7 +372,8 @@ class JakAndDaxterContext(CommonContext):
     async def run_memr_loop(self):
         while True:
             try:
-                await self.memr.main_tick()
+                if self.gk_process:
+                    await self.memr.main_tick(self.gk_process.pid)
                 await asyncio.sleep(0.1)
             # This catch re-engages the memr loop, enabling the client to re-connect on losing the process
             except NoSuchProcess:
@@ -483,27 +491,7 @@ def find_root_directory(ctx: JakAndDaxterContext):
 async def run_game(ctx: JakAndDaxterContext):
     # These may already be running. If they are not running, try to start them.
     gk_running = False
-    try:
-        OpenProcess(name=jak1_gk)  # The GOAL Kernel
-        gk_running = True
-    except ProcessNotFoundError:
-        ctx.on_log_warn(logger, "Game not running, attempting to start.")
-    except AmbiguousProcessNameError:
-        ctx.on_log_error(logger, "Two or more instances of the game were found. "
-                                 "Please close one and restart this client.")
-        return
-
     goalc_running = False
-    try:
-        OpenProcess(name=jak1_goalc)  # The GOAL Compiler and REPL
-        goalc_running = True
-    except ProcessNotFoundError:
-        ctx.on_log_warn(logger, "Compiler not running, attempting to start.")
-    except AmbiguousProcessNameError:
-        ctx.on_log_error(logger, "Two or more instances of the compiler were found. "
-                                 "Please close one and restart this client.")
-        return
-
     try:
         auto_detect_root_directory = JakAndDaxterWorld.settings.auto_detect_root_directory
         if auto_detect_root_directory:
@@ -571,14 +559,14 @@ async def run_game(ctx: JakAndDaxterContext):
                 ]
 
                 if Utils.is_windows:
-                    gk_process = subprocess.Popen(
+                    ctx.gk_process = subprocess.Popen(
                         gk_args,
                         stdout=log_file,
                         stderr=log_file,
                         creationflags=subprocess.CREATE_NO_WINDOW
                     )
                 else:
-                    gk_process = subprocess.Popen(
+                    ctx.gk_process = subprocess.Popen(
                         gk_args,
                         stdout=log_file,
                         stderr=log_file
@@ -605,7 +593,8 @@ async def run_game(ctx: JakAndDaxterContext):
                             os.path.normpath(iso_relative_path)))
 
                     if os.path.exists(iso_path):
-                        goalc_args = [goalc_path, "--game", "jak1", "--proj-path", proj_path, "--iso-path", iso_path]
+                        goalc_args = [goalc_path, "--game", "jak1", "--proj-path", proj_path, "--iso-path", iso_path,
+                                      "--port", "8181"]
                         logger.debug(f"iso_data folder found: {iso_path}")
                         break
                     else:
@@ -634,7 +623,7 @@ async def run_game(ctx: JakAndDaxterContext):
             # This needs to be a new console. The REPL console cannot share a window with any other process.
             # We make similar decisions as Launcher.launch for terminals on Linux and Mac (despite not supporting Mac).
             if Utils.is_windows:
-                goalc_process = subprocess.Popen(goalc_args, creationflags=subprocess.CREATE_NEW_CONSOLE)
+                ctx.goalc_process = subprocess.Popen(goalc_args, creationflags=subprocess.CREATE_NEW_CONSOLE)
 
             elif Utils.is_linux:
                 terminal = which('x-terminal-emulator') or which('gnome-terminal') or which('konsole') or which('xterm')
@@ -647,7 +636,7 @@ async def run_game(ctx: JakAndDaxterContext):
                     del env["LD_LIBRARY_PATH"]
 
                 if terminal:
-                    goalc_process = subprocess.Popen([terminal, '-e', shlex.join(goalc_args)], env=env)
+                    ctx.goalc_process = subprocess.Popen([terminal, '-e', shlex.join(goalc_args)], env=env)
                 else:
                     msg = (f"Your Linux installation does not have a supported terminal application.\n"
                            f"We support the following options:\n"
@@ -661,7 +650,7 @@ async def run_game(ctx: JakAndDaxterContext):
 
             elif Utils.is_macos:
                 terminal = [which('open'), '-W', '-a', 'Terminal.app']
-                goalc_process = subprocess.Popen([*terminal, *goalc_args])
+                ctx.goalc_process = subprocess.Popen([*terminal, *goalc_args])
 
     except AttributeError as e:
         if " " in e.args[0]:
