@@ -244,7 +244,7 @@ def build_regions(level_name: str, world: "JakAndDaxterWorld") -> JakAndDaxterRe
                           state.has("Double Jump", player)
                           or state.has_all(("Crouch", "Crouch Jump"), player)
                           # Roll Jump over the gap with the wooden pillar to reach the platform.
-                          # Then, Roll Jump to the other platform, turn 90° in the air, to ledge grab.
+                          # Then, Roll Jump to the other platform, turn 90 degrees in the air, to ledge grab.
                           or world.can_high_jump_or_roll_jump(state, player)
                           or can_free_flut_flut(state, player))
     fort_interior.connect(fort_interior_course_end, rule=lambda state:          # Just need a little distance.
