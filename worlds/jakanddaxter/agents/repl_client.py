@@ -499,8 +499,15 @@ class JakAndDaxterReplClient:
         if not await self.send_form(ecorando_command):
             self.log_error(logger, "Ecorando setup failed!")
 
-        for i, level in enumerate(randomized_levels):
-            await self.send_form(f"(set! (-> *ap-info-jak1* randomized-levels {i}) {level})")
+        # Set all randomized levels in a single call to the REPL.
+        ok = await self.send_form(
+            f"(let ((rando-levels (new 'static 'array int {len(randomized_levels)} {' '.join(str(s) for s in randomized_levels)})))"
+            f"(dotimes (i {len(randomized_levels)})"
+            f"(set! (-> *ap-info-jak1* randomized-levels i) (-> rando-levels i))"
+            f"))")
+        if not ok:
+            self.log_error(logger, f"Randomized level setup failed!")
+
         return ok
 
     async def send_connection_status(self, status: str) -> bool:
