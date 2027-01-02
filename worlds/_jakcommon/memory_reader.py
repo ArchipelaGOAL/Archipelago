@@ -19,11 +19,11 @@ class OpenGoalMemoryReader:
     # Enum to be overridden by subclasses.
     game: OpenGoalGame
 
-    # Variables to find the AP info inside the game process.
+    # Byte string to find the AP info inside the game process, overridden by subclasses.
     marker: bytes
-    goal_address: int
 
     # Variables to connect to the game processes.
+    goal_address: int
     connected: bool = False
     initiated_connect: bool = False
     gk_process: OpenProcess | None = None
@@ -40,11 +40,9 @@ class OpenGoalMemoryReader:
                  log_error_callback: Callable,
                  log_warn_callback: Callable,
                  log_success_callback: Callable,
-                 log_info_callback: Callable,
-                 marker: ByteString = b'UnLiStEdStRaTs_JaK1\x00'):
+                 log_info_callback: Callable):
 
         self.logger = logging.getLogger(f"{self.game.pascal_name}MemoryReader")
-        self.marker = bytes(marker)
 
         self.log_error = log_error_callback
         self.log_warn = log_warn_callback
@@ -156,3 +154,7 @@ class OpenGoalMemoryReader:
         the state of the game.
         """
         raise NotImplementedError
+
+
+class JakXMemoryReader(OpenGoalMemoryReader):
+    game = OpenGoalGame.JAK_X
